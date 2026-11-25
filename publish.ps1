@@ -1,6 +1,6 @@
 ﻿# 一体包：核心 + 中转节点 + Cadenza 页面，解压就能跑。
 #
-#   powershell -NoProfile -ExecutionPolicy Bypass -File publish.ps1 [-Version 1.2.0] [-Rids win-x64,linux-x64]
+#   powershell -NoProfile -ExecutionPolicy Bypass -File publish.ps1 [-Version <版本>] [-Rids win-x64,linux-x64]
 #
 # 产物（publish\）：
 #   lilara-<v>-<rid>\         lilara(.exe) + lilara-relay(.exe) + head\ + run.cmd/run.sh
@@ -64,6 +64,17 @@ foreach ($rid in $Rids) {
     Copy-Item (Join-Path $headSrc "index.html") $headOut -Force
     Copy-Item (Join-Path $headSrc "css\*.css") (Join-Path $headOut "css") -Force
     Copy-Item (Join-Path $headSrc "js\*.js") (Join-Path $headOut "js") -Force
+    # 盖章：页面自己的版本号——那是**与核心各跑各的**一条版本线（见 `head\js\version.js` 顶上那段注释）。
+    # ⚠️ 与 `head\publish.ps1` 盖的是同一件事的两个落点：那边出 `cadenza-<v>.zip`，这边出一体包；
+    # 两处都从这一次的 `-Version` 来，谁也不许手改页面里那个数（手改就是第二份真相）。
+    $stampPath = Join-Path $headOut "js\version.js"
+    $stampUtf8 = New-Object System.Text.UTF8Encoding($false)
+    $stampBody = [System.IO.File]::ReadAllText($stampPath, [System.Text.Encoding]::UTF8)
+    $stampBody = [regex]::Replace($stampBody, 'export const VERSION = "[^"]*";', "export const VERSION = `"$Version`";")
+    [System.IO.File]::WriteAllText($stampPath, $stampBody, $stampUtf8)
+    if ([System.IO.File]::ReadAllText($stampPath, [System.Text.Encoding]::UTF8) -notmatch "export const VERSION = `"$([regex]::Escape($Version))`";") {
+        throw "盖章没写成：$stampPath 里不是 $Version —— 一体包底栏会报 dev"
+    }
 
     Copy-Item (Join-Path $root "run.cmd") $dir -Force
     Copy-Item (Join-Path $root "run.sh") $dir -Force
@@ -72,7 +83,7 @@ foreach ($rid in $Rids) {
     # 判据：两个可执行文件与页面都在，少一个就直接失败（不许「发布成功但跑不起来」）。
     $coreExe = if ($rid -like "win-*") { Join-Path $dir "lilara.exe" } else { Join-Path $dir "lilara" }
     $relayExe = if ($rid -like "win-*") { Join-Path $dir "lilara-relay.exe" } else { Join-Path $dir "lilara-relay" }
-    foreach ($required in @($coreExe, $relayExe, (Join-Path $headOut "index.html"), (Join-Path $headOut "js\app.js"), (Join-Path $dir "run.sh"))) {
+    foreach ($required in @($coreExe, $relayExe, (Join-Path $headOut "index.html"), (Join-Path $headOut "js\app.js"), (Join-Path $headOut "js\version.js"), (Join-Path $dir "run.sh"))) {
         if (-not (Test-Path $required)) { throw "产物不全：缺 $required" }
     }
 

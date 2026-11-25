@@ -10,7 +10,9 @@ services:
   lilara:
     build:
       context: .
-    image: aidara233/agentlilarascadenza:1.2.0
+    # ⚠️ 标签的**默认值**就写在这一行（它是这一版的发布号）；别的文档/注释里不再抄这个数。
+    # 换一个版本而不改文件：`LILARA_VERSION=1.3.0 docker compose up -d --build`
+    image: aidara233/agentlilarascadenza:${LILARA_VERSION:-1.2.0}
     container_name: lilara
     ports:
       # 只暴露头的端口。核心故意不映射出去——「外面谁能驱动核心」在这一档里只有一个口子。
@@ -43,7 +45,7 @@ volumes:
 # 并把上面的 lilara 服务换成只跑头的形态（去掉 LILARA_BIND 那行、另起一个 core 服务）：
 #
 #  core:
-#    image: aidara233/agentlilarascadenza:1.2.0   # 同一镜像，只用里面那个核心可执行文件
+#    image: aidara233/agentlilarascadenza:<版本>   # 同一镜像，只用里面那个核心可执行文件
 #    entrypoint: ["/app/lilara"]
 #    environment:
 #      LILARA_BIND: 0.0.0.0
